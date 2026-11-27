@@ -3,7 +3,9 @@ import {
   Calendar,
   Layers,
   MapPin,
+  Moon,
   RotateCcw,
+  Sun,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarSkyline } from './components/CalendarSkyline';
@@ -41,6 +43,24 @@ export default function App() {
   // Animated Monthly Timeline State (Jan=0 .. Dec=11, null = full date range)
   const [activeMonth, setActiveMonth] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+
+  // Light / Dark Theme State
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('usa-retail-theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      window.localStorage.setItem('usa-retail-theme', isDark ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }, [isDark]);
 
   // Load CSV dataset directly on mount
   useEffect(() => {
@@ -173,19 +193,19 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white px-4 py-8 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-white px-4 py-8 dark:bg-[#090d16] sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1440px] space-y-6">
-          <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+          <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
               <div
                 key={i}
-                className="h-28 animate-pulse rounded-xl border border-slate-200 bg-slate-50"
+                className="h-28 animate-pulse rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900"
               />
             ))}
           </div>
-          <div className="h-[540px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
-          <div className="h-[340px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+          <div className="h-[540px] animate-pulse rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900" />
+          <div className="h-[340px] animate-pulse rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900" />
         </div>
       </div>
     );
@@ -193,44 +213,80 @@ export default function App() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white p-6">
-        <div className="max-w-md rounded-xl border border-red-200 bg-red-50/50 p-6 text-center">
-          <h1 className="font-display text-lg font-semibold text-slate-900">
+      <div className="flex min-h-screen items-center justify-center bg-white p-6 dark:bg-[#090d16]">
+        <div className="max-w-md rounded-xl border border-red-200 bg-red-50/50 p-6 text-center dark:border-red-900/60 dark:bg-red-950/30">
+          <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-50">
             Dataset Unavailable
           </h1>
-          <p className="mt-2 text-sm text-slate-600">{error}</p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{error}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-white text-slate-900 transition-colors dark:bg-[#090d16] dark:text-slate-100">
       {/* Executive Header */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-[#0b1120]">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-600 font-display text-sm font-bold text-white">
               US
             </div>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-xl">
                 USA Retail Sales Analytics
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 2025 Executive Performance · 50 States · USD ($)
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleResetView}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset View
-          </button>
+          <div className="flex items-center gap-2.5">
+            {/* Light / Dark Mode Toggle */}
+            <div
+              role="group"
+              aria-label="Color theme mode"
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+            >
+              <button
+                type="button"
+                onClick={() => setIsDark(false)}
+                aria-pressed={!isDark}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
+                  !isDark
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5 text-orange-500" />
+                Light
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDark(true)}
+                aria-pressed={isDark}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
+                  isDark
+                    ? 'bg-slate-900 text-slate-50 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5 text-orange-400" />
+                Dark
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetView}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-orange-500/60 dark:hover:bg-orange-950/30 dark:hover:text-orange-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset View
+            </button>
+          </div>
         </div>
       </header>
 
@@ -239,17 +295,17 @@ export default function App() {
         {/* Interactive Controls Bar */}
         <section
           aria-label="Dashboard Filters and View Controls"
-          className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 xl:flex-row xl:items-center xl:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 transition-colors dark:border-slate-800 dark:bg-slate-900/70 xl:flex-row xl:items-center xl:justify-between"
         >
           {/* Metric Selector */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <span className="mr-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
               Metric
             </span>
             <div
               role="group"
               aria-label="Select dashboard metric"
-              className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1"
+              className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950"
             >
               {METRIC_ORDER.map((mKey) => {
                 const active = metric === mKey;
@@ -262,7 +318,7 @@ export default function App() {
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
                         ? 'bg-orange-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                     }`}
                   >
                     {METRIC_DEFINITIONS[mKey].shortLabel}
@@ -275,8 +331,8 @@ export default function App() {
           {/* Filters: Date Range, State Filter, Map 2D/3D */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Date Range Filter */}
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-              <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950">
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
               <label htmlFor="start-date-input" className="sr-only">
                 Start date
               </label>
@@ -287,9 +343,9 @@ export default function App() {
                 max={endDate}
                 value={startDate}
                 onChange={(e) => handleStartDateChange(e.target.value)}
-                className="font-mono text-xs text-slate-700 outline-none"
+                className="bg-transparent font-mono text-xs text-slate-700 outline-none dark:text-slate-200"
               />
-              <span className="text-slate-300">to</span>
+              <span className="text-slate-300 dark:text-slate-600">to</span>
               <label htmlFor="end-date-input" className="sr-only">
                 End date
               </label>
@@ -300,12 +356,12 @@ export default function App() {
                 max={DATASET_MAX_DATE}
                 value={endDate}
                 onChange={(e) => handleEndDateChange(e.target.value)}
-                className="font-mono text-xs text-slate-700 outline-none"
+                className="bg-transparent font-mono text-xs text-slate-700 outline-none dark:text-slate-200"
               />
             </div>
 
             {/* State Filter */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-500" />
               <label htmlFor="state-filter-select" className="sr-only">
                 Filter by state
@@ -314,11 +370,13 @@ export default function App() {
                 id="state-filter-select"
                 value={selectedState}
                 onChange={(e) => setSelectedState(e.target.value)}
-                className="bg-transparent pr-1 font-medium text-slate-700 outline-none"
+                className="bg-transparent pr-1 font-medium text-slate-700 outline-none dark:text-slate-200"
               >
-                <option value="ALL">All 50 States</option>
+                <option value="ALL" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                  All 50 States
+                </option>
                 {ALL_STATE_NAMES.map((st) => (
-                  <option key={st} value={st}>
+                  <option key={st} value={st} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
                     {st}
                   </option>
                 ))}
@@ -329,7 +387,7 @@ export default function App() {
             <div
               role="group"
               aria-label="Geographical map 2D or 3D toggle"
-              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs"
+              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
             >
               <button
                 type="button"
@@ -337,8 +395,8 @@ export default function App() {
                 aria-pressed={!isMap3D}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
                   !isMap3D
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-slate-900 text-white dark:bg-slate-700'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
@@ -351,7 +409,7 @@ export default function App() {
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
                   isMap3D
                     ? 'bg-orange-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
                 <Box className="h-3.5 w-3.5" />
@@ -380,6 +438,7 @@ export default function App() {
           activeMonth={activeMonth}
           onChangeActiveMonth={handleChangeActiveMonth}
           isPlaying={isPlaying}
+          isDark={isDark}
           onTogglePlay={handleTogglePlay}
           onResetTimeline={handleResetTimeline}
           resetSignal={resetSignal}
@@ -390,6 +449,7 @@ export default function App() {
           dailyData={dailyContributions}
           metric={metric}
           selectedState={selectedState}
+          isDark={isDark}
         />
 
         {/* Supporting Charts: Monthly Trend & Top 10 Performing States */}
@@ -399,6 +459,7 @@ export default function App() {
           metric={metric}
           selectedState={selectedState}
           activeMonth={activeMonth}
+          isDark={isDark}
           onSelectState={setSelectedState}
           onSelectMonth={handleChangeActiveMonth}
         />

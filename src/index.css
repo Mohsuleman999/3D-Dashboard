@@ -1,17 +1,30 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: #ffffff;
     color: #0f172a;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html.dark body {
+    background-color: #090d16;
+    color: #f8fafc;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -30,6 +43,11 @@
   color: #64748b !important;
 }
 
+html.dark .maplibregl-ctrl-attrib {
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #94a3b8 !important;
+}
+
 .maplibregl-ctrl-group {
   border: 1px solid #e2e8f0 !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
@@ -37,14 +55,34 @@
   overflow: hidden;
 }
 
+html.dark .maplibregl-ctrl-group {
+  border-color: #1e293b !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) !important;
+}
+
 .maplibregl-ctrl-group button {
   background-color: #ffffff !important;
   color: #334155 !important;
 }
 
+html.dark .maplibregl-ctrl-group button {
+  background-color: #0f172a !important;
+  color: #cbd5e1 !important;
+  border-color: #1e293b !important;
+}
+
+html.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.88);
+}
+
 .maplibregl-ctrl-group button:hover {
   background-color: #fff7ed !important;
   color: #ea580c !important;
+}
+
+html.dark .maplibregl-ctrl-group button:hover {
+  background-color: #1e293b !important;
+  color: #fb923c !important;
 }
 
 /* Custom sleek range slider for animated timeline */
@@ -71,6 +109,10 @@ input[type="range"].timeline-slider::-webkit-slider-thumb {
   box-shadow: 0 1px 4px rgba(234, 88, 12, 0.45);
   margin-top: -5px;
   transition: transform 0.15s ease;
+}
+
+html.dark input[type="range"].timeline-slider::-webkit-slider-thumb {
+  border-color: #0f172a;
 }
 
 input[type="range"].timeline-slider::-webkit-slider-thumb:hover {

@@ -76,14 +76,16 @@ export function KpiStrip({ kpis, activeMetric, onSelectMetric }: KpiStripProps) 
             aria-pressed={isActive}
             className={`group relative flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-150 ${
               isActive
-                ? 'border-orange-500 bg-orange-50/40 ring-1 ring-orange-500/20'
-                : 'border-slate-200 bg-white hover:border-orange-300 hover:bg-slate-50/60'
+                ? 'border-orange-500 bg-orange-50/40 ring-1 ring-orange-500/20 dark:border-orange-500 dark:bg-orange-950/25 dark:ring-orange-500/30'
+                : 'border-slate-200 bg-white hover:border-orange-300 hover:bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-orange-500/60 dark:hover:bg-slate-800/70'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`text-xs font-semibold tracking-wide uppercase ${
-                  isActive ? 'text-orange-700' : 'text-slate-500'
+                  isActive
+                    ? 'text-orange-700 dark:text-orange-400'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {def.label}
@@ -93,7 +95,7 @@ export function KpiStrip({ kpis, activeMetric, onSelectMetric }: KpiStripProps) 
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                   isActive
                     ? 'bg-orange-600 text-white'
-                    : 'bg-slate-100 text-slate-600 group-hover:bg-orange-100 group-hover:text-orange-700'
+                    : 'bg-slate-100 text-slate-600 group-hover:bg-orange-100 group-hover:text-orange-700 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-orange-950/60 dark:group-hover:text-orange-400'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -101,12 +103,12 @@ export function KpiStrip({ kpis, activeMetric, onSelectMetric }: KpiStripProps) 
             </div>
 
             <div className="mt-3">
-              <div className="font-display text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              <div className="font-display text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-50">
                 {formatMetricValue(value, key, true)}
               </div>
-              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums dark:text-slate-400">
                 <span>{getSecondaryText(key)}</span>
-                <span className="hidden font-mono text-[11px] text-slate-400 xl:inline">
+                <span className="hidden font-mono text-[11px] text-slate-400 dark:text-slate-500 xl:inline">
                   {formatMetricValue(value, key, false)}
                 </span>
               </div>

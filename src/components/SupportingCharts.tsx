@@ -29,6 +29,7 @@ interface SupportingChartsProps {
   metric: MetricKey;
   selectedState: string;
   activeMonth: number | null;
+  isDark: boolean;
   onSelectState: (state: string) => void;
   onSelectMonth: (monthIndex: number | null) => void;
 }
@@ -39,6 +40,7 @@ export function SupportingCharts({
   metric,
   selectedState,
   activeMonth,
+  isDark,
   onSelectState,
   onSelectMonth,
 }: SupportingChartsProps) {
@@ -62,19 +64,24 @@ export function SupportingCharts({
       rank: s.rank,
     }));
 
+  const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
+  const gridStrokeLight = isDark ? '#1e293b' : '#f1f5f9';
+  const axisTickColor = isDark ? '#94a3b8' : '#64748b';
+  const yAxisCategoryColor = isDark ? '#cbd5e1' : '#334155';
+
   return (
     <section
       aria-label="Supporting Performance Charts"
       className="grid grid-cols-1 gap-5 lg:grid-cols-12"
     >
       {/* Monthly Sales Trend */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 transition-colors dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-50">
               Monthly {metricDef.shortLabel} Trend
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {selectedState === 'ALL' ? 'All 50 US states' : selectedState} · Jan–Dec 2025
               {metric === 'revenue' ? ' (dashed line indicates sales target)' : ''}
             </p>
@@ -83,7 +90,7 @@ export function SupportingCharts({
             <button
               type="button"
               onClick={() => onSelectMonth(null)}
-              className="rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-100"
+              className="rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-100 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
             >
               Showing {monthlyData[activeMonth]?.monthFull} · Clear
             </button>
@@ -104,27 +111,27 @@ export function SupportingCharts({
             >
               <defs>
                 <linearGradient id="orangeAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.26} />
+                  <stop offset="5%" stopColor="#f97316" stopOpacity={isDark ? 0.34 : 0.26} />
                   <stop offset="95%" stopColor="#f97316" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
-                stroke="#e2e8f0"
+                stroke={gridStroke}
               />
               <XAxis
                 dataKey="monthShort"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#64748b', fontSize: 12 }}
+                tick={{ fill: axisTickColor, fontSize: 12 }}
                 dy={6}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
                 width={58}
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: axisTickColor, fontSize: 11 }}
                 tickFormatter={(val: number) => formatMetricAxis(val, metric)}
               />
               <Tooltip
@@ -133,20 +140,20 @@ export function SupportingCharts({
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as (typeof monthlyChartData)[number];
                   return (
-                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg">
-                      <div className="font-semibold text-slate-900">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                      <div className="font-semibold text-slate-900 dark:text-slate-50">
                         {row.monthFull} 2025
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-4">
-                        <span className="text-slate-500">{metricDef.shortLabel}:</span>
-                        <span className="font-mono font-semibold text-orange-600 tabular-nums">
+                        <span className="text-slate-500 dark:text-slate-400">{metricDef.shortLabel}:</span>
+                        <span className="font-mono font-semibold text-orange-600 tabular-nums dark:text-orange-400">
                           {formatMetricValue(row.value, metric)}
                         </span>
                       </div>
                       {metric === 'revenue' && row.salesTarget > 0 && (
                         <div className="mt-0.5 flex items-center justify-between gap-4">
-                          <span className="text-slate-500">Target:</span>
-                          <span className="font-mono font-medium text-slate-700 tabular-nums">
+                          <span className="text-slate-500 dark:text-slate-400">Target:</span>
+                          <span className="font-mono font-medium text-slate-700 tabular-nums dark:text-slate-300">
                             {formatMetricValue(row.salesTarget, 'revenue')}
                           </span>
                         </div>
@@ -158,10 +165,10 @@ export function SupportingCharts({
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#ea580c"
+                stroke="#f97316"
                 strokeWidth={2.5}
                 fill="url(#orangeAreaFill)"
-                activeDot={{ r: 6, fill: '#ea580c', stroke: '#ffffff', strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: '#ea580c', stroke: isDark ? '#0f172a' : '#ffffff', strokeWidth: 2 }}
                 dot={(dotProps) => {
                   const { cx, cy, index } = dotProps;
                   if (cx == null || cy == null) return <g key={index} />;
@@ -172,8 +179,8 @@ export function SupportingCharts({
                       cx={cx}
                       cy={cy}
                       r={isCurrent ? 5.5 : 3}
-                      fill={isCurrent ? '#ea580c' : '#ffffff'}
-                      stroke="#ea580c"
+                      fill={isCurrent ? '#ea580c' : isDark ? '#0f172a' : '#ffffff'}
+                      stroke="#f97316"
                       strokeWidth={isCurrent ? 2.5 : 2}
                     />
                   );
@@ -183,7 +190,7 @@ export function SupportingCharts({
                 <Line
                   type="monotone"
                   dataKey="salesTarget"
-                  stroke="#94a3b8"
+                  stroke={isDark ? '#64748b' : '#94a3b8'}
                   strokeWidth={1.75}
                   strokeDasharray="5 4"
                   dot={false}
@@ -195,13 +202,13 @@ export function SupportingCharts({
       </div>
 
       {/* Top 10 Performing States Horizontal Bar Chart */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 transition-colors dark:border-slate-800 dark:bg-slate-900 lg:col-span-5">
         <div className="mb-4 flex items-start justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-50">
               Top 10 Performing States
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Ranked by {metricDef.shortLabel.toLowerCase()} · Click a bar to filter
             </p>
           </div>
@@ -209,7 +216,7 @@ export function SupportingCharts({
             <button
               type="button"
               onClick={() => onSelectState('ALL')}
-              className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
+              className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               All States
             </button>
@@ -226,13 +233,13 @@ export function SupportingCharts({
               <CartesianGrid
                 strokeDasharray="3 3"
                 horizontal={false}
-                stroke="#f1f5f9"
+                stroke={gridStrokeLight}
               />
               <XAxis
                 type="number"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: axisTickColor, fontSize: 11 }}
                 tickFormatter={(val: number) => formatMetricAxis(val, metric)}
               />
               <YAxis
@@ -241,19 +248,19 @@ export function SupportingCharts({
                 width={106}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#334155', fontSize: 12, fontWeight: 500 }}
+                tick={{ fill: yAxisCategoryColor, fontSize: 12, fontWeight: 500 }}
               />
               <Tooltip
-                cursor={{ fill: '#fff7ed' }}
+                cursor={{ fill: isDark ? 'rgba(249, 115, 22, 0.12)' : '#fff7ed' }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as (typeof top10States)[number];
                   return (
-                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg">
-                      <div className="font-semibold text-slate-900">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                      <div className="font-semibold text-slate-900 dark:text-slate-50">
                         #{row.rank} · {row.state} ({row.abbr})
                       </div>
-                      <div className="mt-1 font-mono font-semibold text-orange-600 tabular-nums">
+                      <div className="mt-1 font-mono font-semibold text-orange-600 tabular-nums dark:text-orange-400">
                         {formatMetricValue(row.value, metric)}
                       </div>
                     </div>
@@ -275,14 +282,16 @@ export function SupportingCharts({
                 {top10States.map((entry, idx) => {
                   const isSelected = selectedState === entry.state;
                   const fill = isSelected
-                    ? '#c2410c'
+                    ? '#ea580c'
                     : selectedState === 'ALL'
                       ? idx === 0
                         ? '#ea580c'
                         : idx < 3
                           ? '#f97316'
                           : '#fb923c'
-                      : '#fed7aa';
+                      : isDark
+                        ? '#431407'
+                        : '#fed7aa';
                   return <Cell key={entry.state} fill={fill} />;
                 })}
               </Bar>

@@ -15,6 +15,7 @@ interface CalendarSkylineProps {
   dailyData: DailyAggregation[];
   metric: MetricKey;
   selectedState: string;
+  isDark: boolean;
 }
 
 interface HoveredDayState {
@@ -74,13 +75,16 @@ const CAM_3D_TARGET = new THREE.Vector3(0, 1.8, 0);
 // Pre-allocated scratch objects outside frame loop
 const _dummy = new THREE.Object3D();
 const _tmpColor = new THREE.Color();
-const _hoverHighlight = new THREE.Color('#0f172a');
-const _inactiveTint = new THREE.Color('#e2e8f0');
+const _hoverHighlightLight = new THREE.Color('#0f172a');
+const _hoverHighlightDark = new THREE.Color('#ffffff');
+const _inactiveTintLight = new THREE.Color('#e2e8f0');
+const _inactiveTintDark = new THREE.Color('#1e293b');
 
 export function CalendarSkyline({
   dailyData,
   metric,
   selectedState,
+  isDark,
 }: CalendarSkylineProps) {
   const [is3D, setIs3D] = useState<boolean>(false);
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
@@ -88,10 +92,12 @@ export function CalendarSkyline({
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const is3DRef = useRef<boolean>(is3D);
+  const isDarkRef = useRef<boolean>(isDark);
   const dailyDataRef = useRef<DailyAggregation[]>(dailyData);
   const metricRef = useRef<MetricKey>(metric);
 
   is3DRef.current = is3D;
+  isDarkRef.current = isDark;
   dailyDataRef.current = dailyData;
   metricRef.current = metric;
 
@@ -124,11 +130,12 @@ export function CalendarSkyline({
   const maxValRef = useRef<number>(stats.maxVal);
   maxValRef.current = stats.maxVal;
 
-  // Imperative handles to trigger camera reset & on-demand render wakes
+  // Imperative handles to trigger camera reset, theme updates & on-demand render wakes
   const sceneControlsRef = useRef<{
     requestRender: () => void;
     triggerCameraTransition: (to3D: boolean) => void;
     resetCamera: () => void;
+    applyTheme: (dark: boolean) => void;
   } | null>(null);
 
   // Initialize Three.js Scene once
@@ -167,7 +174,7 @@ export function CalendarSkyline({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#fafafa');
+    scene.background = new THREE.Color(isDarkRef.current ? '#0b1120' : '#fafafa');
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -195,14 +202,21 @@ export function CalendarSkyline({
     controls.update();
 
     // Lighting
-    const hemi = new THREE.HemisphereLight('#ffffff', '#e2e8f0', 0.85);
+    const hemi = new THREE.HemisphereLight(
+      '#ffffff',
+      isDarkRef.current ? '#1e293b' : '#e2e8f0',
+      0.85,
+    );
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight('#fff8f1', 1.35);
     keyLight.position.set(16, 28, 18);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#e2e8f0', 0.55);
+    const rimLight = new THREE.DirectionalLight(
+      isDarkRef.current ? '#334155' : '#e2e8f0',
+      0.55,
+    );
     rimLight.position.set(-18, 14, -16);
     scene.add(rimLight);
 
@@ -211,7 +225,7 @@ export function CalendarSkyline({
     const plinthD = GRID_D * CELL_STEP_Z + 1.2;
     const plinthGeo = new THREE.BoxGeometry(plinthW, 0.14, plinthD);
     const plinthMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
+      color: isDarkRef.current ? '#111827' : '#ffffff',
       roughness: 0.85,
       metalness: 0.02,
     });
@@ -220,7 +234,9 @@ export function CalendarSkyline({
     scene.add(plinthMesh);
 
     const plinthEdgeGeo = new THREE.EdgesGeometry(plinthGeo);
-    const plinthEdgeMat = new THREE.LineBasicMaterial({ color: '#e2e8f0' });
+    const plinthEdgeMat = new THREE.LineBasicMaterial({
+      color: isDarkRef.current ? '#1e293b' : '#e2e8f0',
+    });
     const plinthEdges = new THREE.LineSegments(plinthEdgeGeo, plinthEdgeMat);
     plinthEdges.position.copy(plinthMesh.position);
     scene.add(plinthEdges);
@@ -321,10 +337,15 @@ export function CalendarSkyline({
         instancedMesh.setMatrixAt(i, _dummy.matrix);
 
         if (i === hoveredInstanceId) {
-          _tmpColor.copy(_hoverHighlight);
+          _tmpColor.copy(
+            isDarkRef.current ? _hoverHighlightDark : _hoverHighlightLight,
+          );
         } else if (!d.inActiveRange) {
           sampleOrangeColor(norm * 0.25, _tmpColor);
-          _tmpColor.lerp(_inactiveTint, 0.72);
+          _tmpColor.lerp(
+            isDarkRef.current ? _inactiveTintDark : _inactiveTintLight,
+            0.72,
+          );
         } else {
           sampleOrangeColor(norm, _tmpColor);
         }
@@ -402,6 +423,14 @@ export function CalendarSkyline({
       },
       resetCamera: () => {
         cameraAnimating = true;
+        requestRender();
+      },
+      applyTheme: (dark: boolean) => {
+        scene.background = new THREE.Color(dark ? '#0b1120' : '#fafafa');
+        hemi.groundColor.set(dark ? '#1e293b' : '#e2e8f0');
+        rimLight.color.set(dark ? '#334155' : '#e2e8f0');
+        plinthMat.color.set(dark ? '#111827' : '#ffffff');
+        plinthEdgeMat.color.set(dark ? '#1e293b' : '#e2e8f0');
         requestRender();
       },
     };
@@ -499,6 +528,11 @@ export function CalendarSkyline({
     sceneControlsRef.current?.requestRender();
   }, [dailyData, metric]);
 
+  // Sync Three.js scene colors with Light / Dark mode toggle
+  useEffect(() => {
+    sceneControlsRef.current?.applyTheme(isDark);
+  }, [isDark]);
+
   const handleToggleMode = useCallback((next3D: boolean) => {
     setIs3D(next3D);
     is3DRef.current = next3D;
@@ -522,20 +556,20 @@ export function CalendarSkyline({
   return (
     <section
       aria-label="2025 Daily Contribution Calendar Skyline"
-      className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-slate-900"
     >
       {/* Header Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-50">
               2025 Daily Contribution Skyline
             </h2>
-            <span className="font-mono text-xs font-medium text-orange-600">
+            <span className="font-mono text-xs font-medium text-orange-600 dark:text-orange-400">
               365 Days · {metricDef.shortLabel}
             </span>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {selectedState === 'ALL' ? 'All 50 US states' : selectedState} ·{' '}
             {is3D
               ? '3D skyline columns (drag to orbit, scroll to zoom)'
@@ -545,9 +579,9 @@ export function CalendarSkyline({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Compact Color Legend */}
-          <div className="hidden items-center gap-1.5 text-[11px] text-slate-500 sm:flex">
+          <div className="hidden items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:flex">
             <span>Low</span>
-            <span className="h-2.5 w-2.5 rounded-xs bg-[#fff5eb] ring-1 ring-slate-200" />
+            <span className="h-2.5 w-2.5 rounded-xs bg-[#fff5eb] ring-1 ring-slate-200 dark:ring-slate-700" />
             <span className="h-2.5 w-2.5 rounded-xs bg-[#fed7aa]" />
             <span className="h-2.5 w-2.5 rounded-xs bg-[#fb923c]" />
             <span className="h-2.5 w-2.5 rounded-xs bg-[#ea580c]" />
@@ -559,7 +593,7 @@ export function CalendarSkyline({
             <button
               type="button"
               onClick={() => sceneControlsRef.current?.resetCamera()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset Angle
@@ -570,7 +604,7 @@ export function CalendarSkyline({
           <div
             role="group"
             aria-label="Calendar visualization mode"
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800"
           >
             <button
               type="button"
@@ -579,7 +613,7 @@ export function CalendarSkyline({
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                 !is3D
                   ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <Grid3x3 className="h-3.5 w-3.5" />
@@ -592,7 +626,7 @@ export function CalendarSkyline({
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                 is3D
                   ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <Box className="h-3.5 w-3.5" />
@@ -603,7 +637,7 @@ export function CalendarSkyline({
       </div>
 
       {/* Three.js Canvas or Safe 2D SVG Fallback */}
-      <div className="relative bg-[#fafafa]">
+      <div className="relative bg-[#fafafa] transition-colors dark:bg-[#0b1120]">
         {!webglFailed ? (
           <>
             <div
@@ -613,7 +647,7 @@ export function CalendarSkyline({
 
             {/* Month axis bar under 2D heatmap */}
             {!is3D && (
-              <div className="pointer-events-none mx-auto grid max-w-5xl grid-cols-12 px-6 pb-2 text-center text-[11px] font-medium text-slate-400">
+              <div className="pointer-events-none mx-auto grid max-w-5xl grid-cols-12 px-6 pb-2 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
                 {MONTHS_SHORT.map((m) => (
                   <span key={m}>{m}</span>
                 ))}
@@ -623,7 +657,7 @@ export function CalendarSkyline({
             {/* Sibling Tooltip (no backdrop-filter over WebGL canvas) */}
             {hoveredDay && (
               <div
-                className="pointer-events-none absolute z-20 min-w-[205px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg"
+                className="pointer-events-none absolute z-20 min-w-[205px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900"
                 style={{
                   left: Math.min(
                     hoveredDay.x + 14,
@@ -632,12 +666,12 @@ export function CalendarSkyline({
                   top: Math.max(10, hoveredDay.y - 24),
                 }}
               >
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-slate-900 dark:text-slate-50">
                   {formatReadableDate(hoveredDay.day.date)}
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-slate-100 pt-1.5">
-                  <span className="text-slate-500">{metricDef.shortLabel}:</span>
-                  <span className="font-mono font-bold text-orange-600 tabular-nums">
+                <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-slate-100 pt-1.5 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400">{metricDef.shortLabel}:</span>
+                  <span className="font-mono font-bold text-orange-600 tabular-nums dark:text-orange-400">
                     {formatMetricValue(
                       getMetricValue(hoveredDay.day, metric),
                       metric,
@@ -646,15 +680,15 @@ export function CalendarSkyline({
                 </div>
                 {metric !== 'revenue' && (
                   <div className="mt-0.5 flex items-center justify-between gap-4 text-[11px]">
-                    <span className="text-slate-400">Revenue:</span>
-                    <span className="font-mono text-slate-700 tabular-nums">
+                    <span className="text-slate-400 dark:text-slate-500">Revenue:</span>
+                    <span className="font-mono text-slate-700 tabular-nums dark:text-slate-300">
                       {formatMetricValue(hoveredDay.day.revenue, 'revenue', true)}
                     </span>
                   </div>
                 )}
                 <div className="mt-0.5 flex items-center justify-between gap-4 text-[11px]">
-                  <span className="text-slate-400">Transactions:</span>
-                  <span className="font-mono text-slate-700 tabular-nums">
+                  <span className="text-slate-400 dark:text-slate-500">Transactions:</span>
+                  <span className="font-mono text-slate-700 tabular-nums dark:text-slate-300">
                     {formatMetricValue(hoveredDay.day.transactions, 'transactions')}
                   </span>
                 </div>
@@ -675,7 +709,9 @@ export function CalendarSkyline({
                 const [r, g, b] = COLOR_STOPS[idx];
                 const fill = d.inActiveRange
                   ? `rgb(${r},${g},${b})`
-                  : '#e2e8f0';
+                  : isDark
+                    ? '#1e293b'
+                    : '#e2e8f0';
                 return (
                   <rect
                     key={d.date}
@@ -696,31 +732,31 @@ export function CalendarSkyline({
       </div>
 
       {/* Summary Footer Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-white px-5 py-2.5 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-white px-5 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
         <div className="flex flex-wrap items-center gap-5">
           <div>
-            <span className="text-slate-400">Active Days: </span>
-            <span className="font-mono font-semibold text-slate-800 tabular-nums">
+            <span className="text-slate-400 dark:text-slate-500">Active Days: </span>
+            <span className="font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-100">
               {stats.activeCount} / 365
             </span>
           </div>
           <div>
-            <span className="text-slate-400">Daily Average: </span>
-            <span className="font-mono font-semibold text-slate-800 tabular-nums">
+            <span className="text-slate-400 dark:text-slate-500">Daily Average: </span>
+            <span className="font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-100">
               {formatMetricValue(stats.dailyAvg, metric, true)}
             </span>
           </div>
           {stats.peakDay && (
             <div>
-              <span className="text-slate-400">Peak Day: </span>
-              <span className="font-mono font-semibold text-orange-600 tabular-nums">
+              <span className="text-slate-400 dark:text-slate-500">Peak Day: </span>
+              <span className="font-mono font-semibold text-orange-600 tabular-nums dark:text-orange-400">
                 {stats.peakDay.date} (
                 {formatMetricValue(getMetricValue(stats.peakDay, metric), metric, true)})
               </span>
             </div>
           )}
         </div>
-        <div className="text-[11px] text-slate-400">
+        <div className="text-[11px] text-slate-400 dark:text-slate-500">
           {is3D
             ? 'Column height & color scaled to daily performance'
             : 'Click 3D Skyline to extrude daily columns'}

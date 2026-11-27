@@ -37,6 +37,7 @@ interface USChoroplethMapProps {
   activeMonth: number | null;
   onChangeActiveMonth: (month: number | null) => void;
   isPlaying: boolean;
+  isDark: boolean;
   onTogglePlay: () => void;
   onResetTimeline: () => void;
   resetSignal: number;
@@ -216,6 +217,7 @@ export function USChoroplethMap({
   activeMonth,
   onChangeActiveMonth,
   isPlaying,
+  isDark,
   onTogglePlay,
   onResetTimeline,
   resetSignal,
@@ -253,6 +255,7 @@ export function USChoroplethMap({
   const selectedStateRef = useRef<string>(selectedState);
   const hoveredStateRef = useRef<string | null>(hoveredStateName);
   const stateAggRef = useRef<Map<string, StateAggregation>>(stateAggregations);
+  const isDarkRef = useRef<boolean>(isDark);
   const onSelectStateRef = useRef(onSelectState);
   const animVersionRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
@@ -261,6 +264,7 @@ export function USChoroplethMap({
   scaleMaxRef.current = scaleMax;
   selectedStateRef.current = selectedState;
   hoveredStateRef.current = hoveredStateName;
+  isDarkRef.current = isDark;
   onSelectStateRef.current = onSelectState;
 
   // Lighting setup calibrated for shaded white 3D side walls
@@ -299,6 +303,7 @@ export function USChoroplethMap({
     const activeHover = hoveredStateRef.current;
     const displayed = displayedValuesRef.current;
     const version = animVersionRef.current;
+    const dark = isDarkRef.current;
 
     const polygonLayer = new GeoJsonLayer({
       id: 'us-states-choropleth',
@@ -326,9 +331,15 @@ export function USChoroplethMap({
       getLineColor: (d) => {
         const feat = d as UsStateFeature;
         const name = feat.properties.name;
-        if (name === activeSelect) return [15, 23, 42, 255];
-        if (name === activeHover) return [124, 45, 18, 255];
-        return isExtruded ? [148, 163, 184, 175] : [203, 213, 225, 230];
+        if (name === activeSelect) return dark ? [255, 255, 255, 255] : [15, 23, 42, 255];
+        if (name === activeHover) return dark ? [251, 146, 60, 255] : [124, 45, 18, 255];
+        return isExtruded
+          ? dark
+            ? [100, 116, 139, 190]
+            : [148, 163, 184, 175]
+          : dark
+            ? [51, 65, 85, 230]
+            : [203, 213, 225, 230];
       },
       getFillColor: (d) => {
         const feat = d as UsStateFeature;
@@ -337,10 +348,11 @@ export function USChoroplethMap({
         const t = Math.min(1, Math.max(0, val / maxScale));
         const [r, g, b] = interpolateOrangeRgb(t);
         if (activeSelect !== 'ALL' && name !== activeSelect) {
+          const base = dark ? [30, 41, 59] : [241, 245, 249];
           return [
-            Math.round(r * 0.25 + 241 * 0.75),
-            Math.round(g * 0.25 + 245 * 0.75),
-            Math.round(b * 0.25 + 249 * 0.75),
+            Math.round(r * 0.22 + base[0] * 0.78),
+            Math.round(g * 0.22 + base[1] * 0.78),
+            Math.round(b * 0.22 + base[2] * 0.78),
             245,
           ];
         }
@@ -354,10 +366,10 @@ export function USChoroplethMap({
         return ratio * MAX_ELEVATION_METERS * extFactor;
       },
       updateTriggers: {
-        getFillColor: [version, activeSelect, maxScale],
+        getFillColor: [version, activeSelect, maxScale, dark],
         getElevation: [version, extFactor, maxScale],
         getLineWidth: [activeSelect, activeHover],
-        getLineColor: [activeSelect, activeHover, isExtruded],
+        getLineColor: [activeSelect, activeHover, isExtruded, dark],
       },
       onHover: (info) => {
         const feat = info.object as UsStateFeature | undefined;
@@ -413,7 +425,7 @@ export function USChoroplethMap({
       getColor: (d: UsStateFeature) => {
         const name = d.properties.name;
         if (activeSelect !== 'ALL' && name !== activeSelect) {
-          return [100, 116, 139, 150];
+          return dark ? [148, 163, 184, 170] : [100, 116, 139, 150];
         }
         return [15, 23, 42, 245];
       },
@@ -424,7 +436,7 @@ export function USChoroplethMap({
       outlineColor: [255, 255, 255, 230],
       updateTriggers: {
         getPosition: [version, extFactor, maxScale],
-        getColor: [activeSelect],
+        getColor: [activeSelect, dark],
       },
     });
 
@@ -517,6 +529,17 @@ export function USChoroplethMap({
     overlayRef.current = overlay;
 
     map.on('load', () => {
+      const dark = isDarkRef.current;
+      map.setPaintProperty(
+        'canvas-background',
+        'background-color',
+        dark ? '#0b1120' : '#fafafa',
+      );
+      map.setPaintProperty(
+        'graticule-lines',
+        'line-color',
+        dark ? '#1e293b' : '#e2e8f0',
+      );
       map.fitBounds(
         [
           [-172, 18.5],
@@ -614,12 +637,25 @@ export function USChoroplethMap({
     rafIdRef.current = requestAnimationFrame(step);
   }, [stateAggregations, metric, is3D, scaleMax, buildDeckLayers]);
 
-  // Refresh border/selection highlight immediately on hover or click without restarting elevation animation
+  // Refresh border/selection highlight & theme colors immediately
   useEffect(() => {
+    const map = mapRef.current;
+    if (map && map.isStyleLoaded()) {
+      map.setPaintProperty(
+        'canvas-background',
+        'background-color',
+        isDark ? '#0b1120' : '#fafafa',
+      );
+      map.setPaintProperty(
+        'graticule-lines',
+        'line-color',
+        isDark ? '#1e293b' : '#e2e8f0',
+      );
+    }
     overlayRef.current?.setProps({
       layers: buildDeckLayers(),
     });
-  }, [selectedState, hoveredStateName, buildDeckLayers]);
+  }, [selectedState, hoveredStateName, isDark, buildDeckLayers]);
 
   // Respond to external Reset View button
   useEffect(() => {
@@ -639,22 +675,22 @@ export function USChoroplethMap({
   return (
     <section
       aria-label="Interactive US States Sales Map"
-      className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors dark:border-slate-800 dark:bg-slate-900"
     >
       {/* Map Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-50">
               United States {metricDef.shortLabel} Geography
             </h2>
             {activeMonth !== null && (
-              <span className="font-mono text-xs font-semibold text-orange-600">
+              <span className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
                 {MONTHS_FULL[activeMonth]} 2025
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             All 50 states ·{' '}
             {is3D
               ? '3D extruded state polygons (drag to pan, right-drag or Ctrl+drag to rotate & tilt)'
@@ -667,7 +703,7 @@ export function USChoroplethMap({
           <div
             role="group"
             aria-label="Map region framing"
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800"
           >
             {(
               [
@@ -683,8 +719,8 @@ export function USChoroplethMap({
                 onClick={() => frameRegion(btn.id, true)}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                   focusRegion === btn.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-50'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
                 {btn.label}
@@ -696,7 +732,7 @@ export function USChoroplethMap({
           <div
             role="group"
             aria-label="Map dimension mode"
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800"
           >
             <button
               type="button"
@@ -705,7 +741,7 @@ export function USChoroplethMap({
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                 !is3D
                   ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -718,7 +754,7 @@ export function USChoroplethMap({
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                 is3D
                   ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               <Box className="h-3.5 w-3.5" />
@@ -729,14 +765,14 @@ export function USChoroplethMap({
       </div>
 
       {/* Main Map Canvas Container */}
-      <div className="relative h-[460px] w-full bg-[#fafafa] sm:h-[540px]">
+      <div className="relative h-[460px] w-full bg-[#fafafa] transition-colors dark:bg-[#0b1120] sm:h-[540px]">
         <div ref={mapContainerRef} className="h-full w-full" />
 
         {/* Scale Legend (Top Right) */}
-        <div className="pointer-events-none absolute top-3.5 right-3.5 z-10 rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-sm">
-          <div className="flex items-center justify-between gap-4 text-[11px] font-semibold text-slate-700">
+        <div className="pointer-events-none absolute top-3.5 right-3.5 z-10 rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
+          <div className="flex items-center justify-between gap-4 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
             <span>{metricDef.shortLabel} Scale</span>
-            <span className="font-mono text-orange-600 tabular-nums">
+            <span className="font-mono text-orange-600 tabular-nums dark:text-orange-400">
               {formatMetricValue(scaleMax, metric, true)}
             </span>
           </div>
@@ -747,13 +783,13 @@ export function USChoroplethMap({
                 'linear-gradient(90deg, #fff5eb 0%, #fed7aa 25%, #fb923c 50%, #ea580c 75%, #9a3412 100%)',
             }}
           />
-          <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500 tabular-nums">
+          <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
             <span>{metricDef.isCurrency ? '$0' : '0'}</span>
             <span>{formatMetricValue(scaleMax * 0.5, metric, true)}</span>
             <span>{formatMetricValue(scaleMax, metric, true)}</span>
           </div>
           {activeMonth !== null && (
-            <div className="mt-1 text-[10px] text-slate-400">
+            <div className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
               Locked 2025 monthly elevation scale
             </div>
           )}
@@ -761,13 +797,13 @@ export function USChoroplethMap({
 
         {/* Selected State Quick Indicator (Top Left) */}
         {selectedState !== 'ALL' && (
-          <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 rounded-lg border border-orange-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm">
-            <span className="font-medium text-slate-600">State Filter:</span>
-            <span className="font-semibold text-orange-700">{selectedState}</span>
+          <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 rounded-lg border border-orange-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm dark:border-orange-800/60 dark:bg-slate-900/95">
+            <span className="font-medium text-slate-600 dark:text-slate-300">State Filter:</span>
+            <span className="font-semibold text-orange-700 dark:text-orange-400">{selectedState}</span>
             <button
               type="button"
               onClick={() => onSelectState('ALL')}
-              className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               Clear
             </button>
@@ -777,54 +813,54 @@ export function USChoroplethMap({
         {/* Interactive Hover Tooltip */}
         {hoverInfo && (
           <div
-            className="pointer-events-none absolute z-20 min-w-[220px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xl"
+            className="pointer-events-none absolute z-20 min-w-[220px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900"
             style={{
               left: Math.min(hoverInfo.x + 14, (mapContainerRef.current?.clientWidth ?? 600) - 240),
               top: Math.max(12, hoverInfo.y - 18),
             }}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
               <div>
-                <div className="font-display text-sm font-bold text-slate-900">
+                <div className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
                   {hoverInfo.stateName}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   Code: {hoverInfo.abbr} · Rank #{hoverInfo.data.rank} of 50
                 </div>
               </div>
-              <span className="font-mono text-xs font-bold text-orange-600">
+              <span className="font-mono text-xs font-bold text-orange-600 dark:text-orange-400">
                 {hoverInfo.abbr}
               </span>
             </div>
 
             <div className="mt-2 space-y-1">
               <div className="flex items-center justify-between gap-4">
-                <span className="font-medium text-slate-600">
+                <span className="font-medium text-slate-600 dark:text-slate-300">
                   {metricDef.shortLabel}:
                 </span>
-                <span className="font-mono font-bold text-orange-600 tabular-nums">
+                <span className="font-mono font-bold text-orange-600 tabular-nums dark:text-orange-400">
                   {formatMetricValue(getMetricValue(hoverInfo.data, metric), metric)}
                 </span>
               </div>
               {metric !== 'revenue' && (
                 <div className="flex items-center justify-between gap-4 text-[11px]">
-                  <span className="text-slate-400">Revenue:</span>
-                  <span className="font-mono text-slate-700 tabular-nums">
+                  <span className="text-slate-400 dark:text-slate-500">Revenue:</span>
+                  <span className="font-mono text-slate-700 tabular-nums dark:text-slate-300">
                     {formatMetricValue(hoverInfo.data.revenue, 'revenue', true)}
                   </span>
                 </div>
               )}
               {metric !== 'profit' && (
                 <div className="flex items-center justify-between gap-4 text-[11px]">
-                  <span className="text-slate-400">Profit:</span>
-                  <span className="font-mono text-slate-700 tabular-nums">
+                  <span className="text-slate-400 dark:text-slate-500">Profit:</span>
+                  <span className="font-mono text-slate-700 tabular-nums dark:text-slate-300">
                     {formatMetricValue(hoverInfo.data.profit, 'profit', true)}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-4 text-[11px]">
-                <span className="text-slate-400">Units Sold:</span>
-                <span className="font-mono text-slate-700 tabular-nums">
+                <span className="text-slate-400 dark:text-slate-500">Units Sold:</span>
+                <span className="font-mono text-slate-700 tabular-nums dark:text-slate-300">
                   {formatMetricValue(hoverInfo.data.unitsSold, 'unitsSold')}
                 </span>
               </div>
@@ -834,7 +870,7 @@ export function USChoroplethMap({
       </div>
 
       {/* Animated Monthly Timeline (January – December 2025) */}
-      <div className="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5">
+      <div className="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/80">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Playback Buttons */}
           <div className="flex flex-wrap items-center gap-2">
@@ -859,18 +895,18 @@ export function USChoroplethMap({
             <button
               type="button"
               onClick={onResetTimeline}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
             </button>
 
-            <div className="ml-1 text-xs text-slate-500">
+            <div className="ml-1 text-xs text-slate-500 dark:text-slate-400">
               {activeMonth === null ? (
                 <span>Full filtered date range</span>
               ) : (
-                <span className="font-medium text-slate-800">
-                  Timeline: <span className="text-orange-600">{MONTHS_FULL[activeMonth]} 2025</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  Timeline: <span className="text-orange-600 dark:text-orange-400">{MONTHS_FULL[activeMonth]} 2025</span>
                 </span>
               )}
             </div>
@@ -884,8 +920,8 @@ export function USChoroplethMap({
                 onClick={() => onChangeActiveMonth(null)}
                 className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
                   activeMonth === null
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white dark:bg-orange-600'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                 }`}
               >
                 All Months
@@ -902,8 +938,10 @@ export function USChoroplethMap({
                 style={{
                   background:
                     activeMonth !== null
-                      ? `linear-gradient(to right, #ea580c ${(activeMonth / 11) * 100}%, #e2e8f0 ${(activeMonth / 11) * 100}%)`
-                      : '#e2e8f0',
+                      ? `linear-gradient(to right, #ea580c ${(activeMonth / 11) * 100}%, ${isDark ? '#334155' : '#e2e8f0'} ${(activeMonth / 11) * 100}%)`
+                      : isDark
+                        ? '#334155'
+                        : '#e2e8f0',
                   borderRadius: '9999px',
                   height: '6px',
                 }}
@@ -920,8 +958,8 @@ export function USChoroplethMap({
                     onClick={() => onChangeActiveMonth(idx)}
                     className={`rounded py-0.5 text-center text-[11px] font-medium transition-colors ${
                       isSelectedMonth
-                        ? 'bg-orange-100 font-semibold text-orange-700'
-                        : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900'
+                        ? 'bg-orange-100 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-400'
+                        : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                     }`}
                   >
                     {mShort}
