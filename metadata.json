@@ -1,0 +1,6 @@
+{
+  "name": "USA Retail Sales Analytics 2025",
+  "description": "Interactive executive retail sales analytics dashboard across all 50 US states with 2D/3D choropleth mapping, animated monthly playback, and 3D daily calendar skyline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
